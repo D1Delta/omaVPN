@@ -29,16 +29,20 @@ jobs:
         run: |
           VERSION="${GITHUB_REF_NAME}"
           ARCHIVE="omavpn-${VERSION}-linux-x86_64"
-          mkdir -p "dist/${ARCHIVE}"
+          mkdir -p "dist/${ARCHIVE}/omarchy-plugin"
           cp target/release/omavpn "dist/${ARCHIVE}/"
           cp target/release/omavpnd "dist/${ARCHIVE}/"
           cp systemd/omavpnd.service "dist/${ARCHIVE}/"
           cp packaging/waybar.jsonc "dist/${ARCHIVE}/"
+          cp packaging/omarchy-theme-hook "dist/${ARCHIVE}/"
+          cp packaging/install-omarchy-plugin.sh "dist/${ARCHIVE}/"
+          cp packaging/omarchy-plugin/manifest.json "dist/${ARCHIVE}/omarchy-plugin/"
+          cp packaging/omarchy-plugin/OmaVpn.qml "dist/${ARCHIVE}/omarchy-plugin/"
           cp install.sh "dist/${ARCHIVE}/"
           cp uninstall.sh "dist/${ARCHIVE}/"
           cp README.md "dist/${ARCHIVE}/"
           cp LICENSE "dist/${ARCHIVE}/"
-          chmod +x "dist/${ARCHIVE}/install.sh" "dist/${ARCHIVE}/uninstall.sh"
+          chmod +x "dist/${ARCHIVE}/install.sh" "dist/${ARCHIVE}/uninstall.sh" "dist/${ARCHIVE}/omarchy-theme-hook" "dist/${ARCHIVE}/install-omarchy-plugin.sh"
           cd dist
           tar -czvf "${ARCHIVE}.tar.gz" "${ARCHIVE}"
           sha256sum "${ARCHIVE}.tar.gz" > SHA256SUMS.txt

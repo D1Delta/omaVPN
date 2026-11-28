@@ -1,8 +1,8 @@
 # Maintainer: omavpn contributors
 pkgname=omavpn
-pkgver=0.1.0
+pkgver=0.2.0
 pkgrel=1
-pkgdesc="Native Rust console & TUI VPN client for Arch Linux / Omarchy (sing-box + xray-core dual engine)"
+pkgdesc="Native Rust console, TUI & omarchy-shell overlay VPN client for Arch Linux / Omarchy (sing-box + xray-core)"
 arch=('x86_64')
 url="https://github.com/D1Delta/omaVPN"
 license=('GPL-3.0-or-later')
@@ -27,6 +27,10 @@ package() {
   install -Dm755 "target/release/omavpnd" "$pkgdir/usr/bin/omavpnd"
   install -Dm644 "systemd/omavpnd.service" "$pkgdir/usr/lib/systemd/system/omavpnd.service"
   install -Dm644 "packaging/waybar.jsonc" "$pkgdir/usr/share/omavpn/waybar.jsonc"
+  install -Dm755 "packaging/omarchy-theme-hook" "$pkgdir/usr/share/omavpn/omarchy-theme-hook"
+  install -Dm755 "packaging/install-omarchy-plugin.sh" "$pkgdir/usr/share/omavpn/install-omarchy-plugin.sh"
+  install -Dm644 "packaging/omarchy-plugin/manifest.json" "$pkgdir/usr/share/omavpn/omarchy-plugin/manifest.json"
+  install -Dm644 "packaging/omarchy-plugin/OmaVpn.qml" "$pkgdir/usr/share/omavpn/omarchy-plugin/OmaVpn.qml"
   install -Dm644 "README.md" "$pkgdir/usr/share/doc/omavpn/README.md"
   install -Dm644 "LICENSE" "$pkgdir/usr/share/licenses/omavpn/LICENSE"
 }

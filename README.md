@@ -74,19 +74,19 @@ rm -rf /tmp/xray /tmp/xray.zip
 
 #### Вариант A. Готовый пакет для Arch Linux / Omarchy *(Рекомендуется)*
 
-Скачайте `omavpn-0.1.0-1-x86_64.pkg.tar.zst` со страницы [GitHub Releases](https://github.com/D1Delta/omaVPN/releases) и установите через `pacman`:
+Скачайте `omavpn-0.2.0-1-x86_64.pkg.tar.zst` со страницы [GitHub Releases](https://github.com/D1Delta/omaVPN/releases) и установите через `pacman`:
 
 ```bash
-sudo pacman -U omavpn-0.1.0-1-x86_64.pkg.tar.zst
+sudo pacman -U omavpn-0.2.0-1-x86_64.pkg.tar.zst
 ```
 
 #### Вариант B. Портативный бинарный архив (`.tar.gz`)
 
-Скачайте `omavpn-v0.1.0-linux-x86_64.tar.gz` со страницы [GitHub Releases](https://github.com/D1Delta/omaVPN/releases), распакуйте и запустите скрипт установки:
+Скачайте `omavpn-v0.2.0-linux-x86_64.tar.gz` со страницы [GitHub Releases](https://github.com/D1Delta/omaVPN/releases), распакуйте и запустите скрипт установки:
 
 ```bash
-tar -xzvf omavpn-v0.1.0-linux-x86_64.tar.gz
-cd omavpn-v0.1.0-linux-x86_64
+tar -xzvf omavpn-v0.2.0-linux-x86_64.tar.gz
+cd omavpn-v0.2.0-linux-x86_64
 sudo ./install.sh
 ```
 
@@ -100,6 +100,21 @@ cd omaVPN
 cargo build --release
 sudo ./install.sh
 ```
+
+#### Обновление существующей установки (с v0.1.0 до v0.2.0+)
+
+* **Через git-репозиторий**:
+  ```bash
+  cd omaVPN
+  git pull --tags
+  cargo build --release
+  sudo ./install.sh
+  ```
+* **Через пакет Arch Linux**:
+  ```bash
+  sudo pacman -U omavpn-0.2.0-1-x86_64.pkg.tar.zst
+  /usr/share/omavpn/install-omarchy-plugin.sh
+  ```
 
 ---
 

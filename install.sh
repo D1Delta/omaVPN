@@ -54,11 +54,12 @@ if [ -n "$SERVICE_FILE" ]; then
     echo -e "Installing systemd service to ${BOLD}$SYSTEMD_DIR/omavpnd.service${NC}..."
     install -Dm644 "$SERVICE_FILE" "$SYSTEMD_DIR/omavpnd.service"
     systemctl daemon-reload
-    systemctl enable --now omavpnd.service
-    echo -e "${GREEN}✓ omavpnd service enabled and started.${NC}"
+    systemctl enable omavpnd.service
+    systemctl restart omavpnd.service
+    echo -e "${GREEN}✓ omavpnd service enabled and restarted.${NC}"
 fi
 
-# Install Omarchy live theme-reload hook & omarchy-shell overlay plugin for the invoking use
+# Install Omarchy live theme-reload hook & omarchy-shell overlay plugin for the invoking user
 TARGET_USER="${SUDO_USER:-}"
 if [ -n "$TARGET_USER" ]; then
     USER_HOME="$(getent passwd "$TARGET_USER" | cut -d: -f6)"
@@ -81,7 +82,19 @@ if [ -n "$TARGET_USER" ]; then
             mkdir -p "$PLUGIN_DST"
             cp -f "$PLUGIN_SRC/manifest.json" "$PLUGIN_SRC/OmaVpn.qml" "$PLUGIN_DST/"
             chown -R "$TARGET_USER":"$TARGET_USER" "$USER_HOME/.config/omarchy/plugins"
-            echo -e "${GREEN}✓ omarchy-shell overlay plugin installed ($PLUGIN_DST).${NC}"
+
+            SHELL_JSON="$USER_HOME/.config/omarchy/shell.json"
+            if [ -f "$SHELL_JSON" ] && command -v jq >/dev/null 2>&1; then
+                jq '.plugins = ([.plugins[]? | select(type == "object" and .id != "omavpn")] + [{"id": "omavpn"}])' "$SHELL_JSON" > "${SHELL_JSON}.tmp" && mv "${SHELL_JSON}.tmp" "$SHELL_JSON"
+                chown "$TARGET_USER":"$TARGET_USER" "$SHELL_JSON"
+            fi
+
+            BINDINGS_LUA="$USER_HOME/.config/hypr/bindings.lua"
+            if [ -f "$BINDINGS_LUA" ] && ! grep -q "omarchy-shell shell toggle omavpn" "$BINDINGS_LUA"; then
+                printf '\n-- omaVPN overlay (Super + Alt + O)\no.bind("SUPER + ALT + O", "omaVPN", "omarchy-shell shell toggle omavpn")\n' >> "$BINDINGS_LUA"
+                chown "$TARGET_USER":"$TARGET_USER" "$BINDINGS_LUA"
+            fi
+            echo -e "${GREEN}✓ omarchy-shell overlay plugin installed (Super + Alt + O).${NC}"
         fi
     fi
 fi

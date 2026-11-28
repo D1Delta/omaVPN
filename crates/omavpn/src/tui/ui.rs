@@ -9,17 +9,6 @@ use ratatui::Frame;
 
 use crate::tui::app::{App, InputMode, QuickAction, Tab};
 
-const SURFACE_CARD: Color = Color::Rgb(22, 29, 43);
-const SURFACE_CARD_HOVER: Color = Color::Rgb(32, 43, 64);
-const BORDER_SUBTLE: Color = Color::Rgb(51, 65, 85);
-const TEXT_PRIMARY: Color = Color::Rgb(241, 245, 249);
-const TEXT_MUTED: Color = Color::Rgb(148, 163, 184);
-const ACCENT_CYAN: Color = Color::Rgb(56, 189, 248);
-const ACCENT_GREEN: Color = Color::Rgb(52, 211, 153);
-const ACCENT_GREEN_BRIGHT: Color = Color::Rgb(110, 231, 183);
-const ACCENT_AMBER: Color = Color::Rgb(251, 191, 36);
-const ACCENT_RED: Color = Color::Rgb(248, 113, 113);
-
 pub fn draw(frame: &mut Frame, app: &mut App) {
     app.hitboxes.clear();
 
@@ -50,10 +39,11 @@ pub fn draw(frame: &mut Frame, app: &mut App) {
 }
 
 fn draw_top_bar(frame: &mut Frame, app: &mut App, area: Rect) {
+    let t = &app.theme;
     let outer = Block::default()
         .borders(Borders::ALL)
         .border_type(BorderType::Rounded)
-        .border_style(Style::default().fg(BORDER_SUBTLE));
+        .border_style(Style::default().fg(t.border_subtle));
     let inner = outer.inner(area);
     frame.render_widget(outer, area);
 
@@ -70,14 +60,12 @@ fn draw_top_bar(frame: &mut Frame, app: &mut App, area: Rect) {
     let logo = Paragraph::new(Line::from(vec![
         Span::styled(
             " ◈ oma",
-            Style::default()
-                .fg(ACCENT_CYAN)
-                .add_modifier(Modifier::BOLD),
+            Style::default().fg(t.accent).add_modifier(Modifier::BOLD),
         ),
         Span::styled(
             "VPN",
             Style::default()
-                .fg(TEXT_PRIMARY)
+                .fg(t.text_bright)
                 .add_modifier(Modifier::BOLD),
         ),
     ]));
@@ -88,6 +76,12 @@ fn draw_top_bar(frame: &mut Frame, app: &mut App, area: Rect) {
     let mut x_cursor = cols[1].x;
     let y = cols[1].y;
     let max_x = cols[1].x + cols[1].width;
+
+    let accent = app.theme.accent;
+    let text_on_accent = app.theme.text_on_accent;
+    let text_bright = app.theme.text_bright;
+    let surface_hover = app.theme.surface_card_hover;
+    let text_muted = app.theme.text_muted;
 
     for tab in Tab::ALL {
         let label = if compact {
@@ -111,16 +105,16 @@ fn draw_top_bar(frame: &mut Frame, app: &mut App, area: Rect) {
 
         let style = if active {
             Style::default()
-                .fg(Color::Black)
-                .bg(ACCENT_CYAN)
+                .fg(text_on_accent)
+                .bg(accent)
                 .add_modifier(Modifier::BOLD)
         } else if hovered {
             Style::default()
-                .fg(TEXT_PRIMARY)
-                .bg(SURFACE_CARD_HOVER)
+                .fg(text_bright)
+                .bg(surface_hover)
                 .add_modifier(Modifier::BOLD)
         } else {
-            Style::default().fg(TEXT_MUTED)
+            Style::default().fg(text_muted)
         };
 
         frame.render_widget(Paragraph::new(Span::styled(label, style)), tab_rect);
@@ -130,11 +124,11 @@ fn draw_top_bar(frame: &mut Frame, app: &mut App, area: Rect) {
 
     // 3. Status pill on the right
     let (dot, label, color) = if !app.daemon_reachable {
-        ("✖ ", "ОФФЛАЙН", ACCENT_RED)
+        ("✖ ", "ОФФЛАЙН", app.theme.red)
     } else if app.daemon_status.running {
-        ("● ", "ЗАЩИЩЕНО", ACCENT_GREEN)
+        ("● ", "ЗАЩИЩЕНО", app.theme.green_bright)
     } else {
-        ("○ ", "ОТКЛЮЧЕНО", TEXT_MUTED)
+        ("○ ", "ОТКЛЮЧЕНО", app.theme.text_muted)
     };
 
     let status_pill = Paragraph::new(Line::from(vec![
@@ -153,11 +147,10 @@ fn draw_home(frame: &mut Frame, app: &mut App, area: Rect) {
     let container = Block::default()
         .borders(Borders::ALL)
         .border_type(BorderType::Rounded)
-        .border_style(Style::default().fg(BORDER_SUBTLE));
+        .border_style(Style::default().fg(app.theme.border_subtle));
     let inner = container.inner(area);
     frame.render_widget(container, area);
 
-    // Adapt button dimensions cleanly to terminal height while keeping it big & prominent
     let (btn_width, btn_height) = if inner.height >= 19 {
         (46u16.min(inner.width.saturating_sub(4)), 9u16)
     } else if inner.height >= 14 {
@@ -167,12 +160,12 @@ fn draw_home(frame: &mut Frame, app: &mut App, area: Rect) {
     };
 
     let show_quick_chips = inner.height >= 17;
-    let content_total_height = 2 // status + timer above button
-        + 1 // spacer
-        + btn_height // BIG CENTER BUTTON
-        + 1 // spacer
-        + 3 // server selector card
-        + if show_quick_chips { 4 } else { 0 }; // spacer + quick action chips
+    let content_total_height = 2
+        + 1
+        + btn_height
+        + 1
+        + 3
+        + if show_quick_chips { 4 } else { 0 };
 
     let top_pad = inner.height.saturating_sub(content_total_height) / 2;
 
@@ -195,24 +188,21 @@ fn draw_home(frame: &mut Frame, app: &mut App, area: Rect) {
         .constraints(constraints)
         .split(inner);
 
-    // --- 1. Status Headline & Uptime above the button ---
     draw_home_status_header(frame, app, v[1]);
 
-    // --- 2. BIG CENTER POWER BUTTON (hover -> outline appears, mouse click -> toggles VPN) ---
     let btn_area = horiz_center(v[3], btn_width);
     draw_big_center_button(frame, app, btn_area);
     app.hitboxes.connect_button = Some(btn_area);
 
-    // --- 3. Selected / Active Server Selector Card ---
     draw_server_selector_bar(frame, app, v[5]);
 
-    // --- 4. Quick Action Chips ---
     if show_quick_chips {
         draw_quick_chips_row(frame, app, v[7]);
     }
 }
 
 fn draw_home_status_header(frame: &mut Frame, app: &App, area: Rect) {
+    let t = &app.theme;
     let engine_info = if let Some(ref active_eng) = app.daemon_status.engine {
         format!("{} ({active_eng})", app.settings.engine.as_str())
     } else {
@@ -223,11 +213,11 @@ fn draw_home_status_header(frame: &mut Frame, app: &App, area: Rect) {
         vec![
             Line::from(Span::styled(
                 "✖ Системный демон omavpnd не запущен",
-                Style::default().fg(ACCENT_RED).add_modifier(Modifier::BOLD),
+                Style::default().fg(t.red).add_modifier(Modifier::BOLD),
             )),
             Line::from(Span::styled(
                 "Запустите: sudo systemctl start omavpnd",
-                Style::default().fg(TEXT_MUTED),
+                Style::default().fg(t.text_muted),
             )),
         ]
     } else if app.daemon_status.running {
@@ -244,28 +234,28 @@ fn draw_home_status_header(frame: &mut Frame, app: &App, area: Rect) {
                 Span::styled(
                     "● СОЕДИНЕНИЕ ЗАЩИЩЕНО",
                     Style::default()
-                        .fg(ACCENT_GREEN)
+                        .fg(t.green_bright)
                         .add_modifier(Modifier::BOLD),
                 ),
-                Span::styled("   •   ⏱ ", Style::default().fg(TEXT_MUTED)),
+                Span::styled("   •   ⏱ ", Style::default().fg(t.text_muted)),
                 Span::styled(
                     uptime,
                     Style::default()
-                        .fg(TEXT_PRIMARY)
+                        .fg(t.text_bright)
                         .add_modifier(Modifier::BOLD),
                 ),
             ]),
             Line::from(vec![
-                Span::styled("Активный узел: ", Style::default().fg(TEXT_MUTED)),
+                Span::styled("Активный узел: ", Style::default().fg(t.text_muted)),
                 Span::styled(
                     active_srv,
                     Style::default()
-                        .fg(ACCENT_GREEN_BRIGHT)
+                        .fg(t.green_bright)
                         .add_modifier(Modifier::BOLD),
                 ),
                 Span::styled(
                     format!("  •  Ядро: {engine_info}"),
-                    Style::default().fg(TEXT_MUTED),
+                    Style::default().fg(t.text_muted),
                 ),
             ]),
         ]
@@ -274,17 +264,17 @@ fn draw_home_status_header(frame: &mut Frame, app: &App, area: Rect) {
             Line::from(Span::styled(
                 "○ VPN ОТКЛЮЧЁН",
                 Style::default()
-                    .fg(TEXT_PRIMARY)
+                    .fg(t.text_bright)
                     .add_modifier(Modifier::BOLD),
             )),
             Line::from(Span::styled(
                 format!(
-                    "Режим: {}  •  Ядро: {}  •  Маршрут: {}",
+                    "Режим: {}  •  Ядро: {}  •  Тема: {}",
                     app.settings.mode.as_str(),
                     engine_info,
-                    app.settings.routing.as_str()
+                    t.name
                 ),
-                Style::default().fg(TEXT_MUTED),
+                Style::default().fg(t.text_muted),
             )),
         ]
     };
@@ -293,25 +283,27 @@ fn draw_home_status_header(frame: &mut Frame, app: &App, area: Rect) {
 }
 
 fn draw_big_center_button(frame: &mut Frame, app: &App, area: Rect) {
+    let t = &app.theme;
     let hovered = app.is_hovered(area);
 
-    let (bg_normal, bg_hover, outline_color, ring_color, glyph, main_label, sub_label) =
+    let (bg_normal, bg_hover, outline_color, ring_color, glyph, main_label, sub_label, sub_col) =
         if let Some(ref busy) = app.busy_label {
             (
-                Color::Rgb(58, 46, 20),
-                Color::Rgb(74, 58, 26),
-                ACCENT_AMBER,
-                ACCENT_AMBER,
+                t.btn_busy_bg,
+                t.btn_busy_hover_bg,
+                t.btn_busy_outline,
+                t.amber,
                 "◌",
                 "П О Д О Ж Д И Т Е . . .",
                 busy.as_str(),
+                t.text_muted,
             )
         } else if app.daemon_status.running {
             (
-                Color::Rgb(16, 56, 40),
-                Color::Rgb(24, 78, 56),
-                ACCENT_GREEN_BRIGHT,
-                ACCENT_GREEN,
+                t.btn_connected_bg,
+                t.btn_connected_hover_bg,
+                t.btn_connected_outline,
+                t.green_bright,
                 "●",
                 "О Т К Л Ю Ч И Т Ь",
                 if hovered {
@@ -319,23 +311,25 @@ fn draw_big_center_button(frame: &mut Frame, app: &App, area: Rect) {
                 } else {
                     "Туннель активен • Наведите и нажмите"
                 },
+                t.btn_connected_subtext,
             )
         } else if app.profiles.is_empty() {
             (
-                Color::Rgb(28, 40, 62),
-                Color::Rgb(40, 58, 90),
-                ACCENT_CYAN,
-                ACCENT_CYAN,
+                t.btn_idle_bg,
+                t.btn_idle_hover_bg,
+                t.btn_idle_outline,
+                t.accent,
                 "+",
                 "Д О Б А В И Т Ь   V P N",
                 "Нажмите, чтобы вставить ссылку подписки",
+                t.text_muted,
             )
         } else {
             (
-                Color::Rgb(26, 40, 64),
-                Color::Rgb(38, 58, 92),
-                ACCENT_CYAN,
-                ACCENT_CYAN,
+                t.btn_idle_bg,
+                t.btn_idle_hover_bg,
+                t.btn_idle_outline,
+                t.accent,
                 "○",
                 "П О Д К Л Ю Ч И Т Ь",
                 if hovered {
@@ -343,6 +337,7 @@ fn draw_big_center_button(frame: &mut Frame, app: &App, area: Rect) {
                 } else {
                     "Наведите курсор и нажмите для защиты"
                 },
+                t.text_muted,
             )
         };
 
@@ -368,13 +363,9 @@ fn draw_big_center_button(frame: &mut Frame, app: &App, area: Rect) {
         .fg(if hovered { outline_color } else { ring_color })
         .add_modifier(Modifier::BOLD);
     let title_style = Style::default()
-        .fg(Color::White)
+        .fg(t.text_bright)
         .add_modifier(Modifier::BOLD);
-    let sub_style = Style::default().fg(if app.daemon_status.running {
-        Color::Rgb(167, 243, 208)
-    } else {
-        TEXT_MUTED
-    });
+    let sub_style = Style::default().fg(sub_col);
 
     let inner_h = area.height.saturating_sub(2);
     let lines = if inner_h >= 7 {
@@ -419,15 +410,16 @@ fn draw_server_selector_bar(frame: &mut Frame, app: &mut App, area: Rect) {
     let cols = Layout::default()
         .direction(Direction::Horizontal)
         .constraints([
-            Constraint::Length(5), // Prev [ ◀ ]
+            Constraint::Length(5),
             Constraint::Length(1),
-            Constraint::Min(20),   // Server Card
+            Constraint::Min(20),
             Constraint::Length(1),
-            Constraint::Length(5), // Next [ ▶ ]
+            Constraint::Length(5),
         ])
         .split(bar);
 
-    render_hover_chip(frame, app, cols[0], "◀", ACCENT_CYAN);
+    let accent = app.theme.accent;
+    render_hover_chip(frame, app, cols[0], "◀", accent);
     app.hitboxes.prev_server_btn = Some(cols[0]);
 
     let card_hovered = app.is_hovered(cols[2]);
@@ -435,33 +427,34 @@ fn draw_server_selector_bar(frame: &mut Frame, app: &mut App, area: Rect) {
         Block::default()
             .borders(Borders::ALL)
             .border_type(BorderType::Rounded)
-            .border_style(Style::default().fg(ACCENT_CYAN).add_modifier(Modifier::BOLD))
-            .style(Style::default().bg(SURFACE_CARD_HOVER))
+            .border_style(Style::default().fg(accent).add_modifier(Modifier::BOLD))
+            .style(Style::default().bg(app.theme.surface_card_hover))
     } else {
         Block::default()
             .borders(Borders::NONE)
             .padding(Padding::uniform(1))
-            .style(Style::default().bg(SURFACE_CARD))
+            .style(Style::default().bg(app.theme.surface_card))
     };
 
+    let t = &app.theme;
     let line = if let Some(p) = app.current_selected_profile() {
         let (ping_txt, ping_col) = match p.latency_ms {
-            Some(ms) if ms >= 0 && ms < 150 => (format!("{ms} ms"), ACCENT_GREEN),
-            Some(ms) if ms >= 0 && ms < 350 => (format!("{ms} ms"), ACCENT_AMBER),
-            Some(ms) if ms >= 0 => (format!("{ms} ms"), ACCENT_RED),
-            Some(_) => ("timeout".to_string(), ACCENT_RED),
-            None => ("— ms".to_string(), TEXT_MUTED),
+            Some(ms) if ms >= 0 && ms < 150 => (format!("{ms} ms"), t.green_bright),
+            Some(ms) if ms >= 0 && ms < 350 => (format!("{ms} ms"), t.amber),
+            Some(ms) if ms >= 0 => (format!("{ms} ms"), t.red),
+            Some(_) => ("timeout".to_string(), t.red),
+            None => ("— ms".to_string(), t.text_muted),
         };
         Line::from(vec![
             Span::styled(
                 p.display_name().to_string(),
                 Style::default()
-                    .fg(TEXT_PRIMARY)
+                    .fg(t.text_bright)
                     .add_modifier(Modifier::BOLD),
             ),
             Span::styled(
                 format!("  •  {}  •  ", p.protocol.as_str()),
-                Style::default().fg(TEXT_MUTED),
+                Style::default().fg(t.text_muted),
             ),
             Span::styled(
                 ping_txt,
@@ -471,7 +464,7 @@ fn draw_server_selector_bar(frame: &mut Frame, app: &mut App, area: Rect) {
     } else {
         Line::from(Span::styled(
             "Список серверов пуст • Нажмите, чтобы добавить",
-            Style::default().fg(TEXT_MUTED),
+            Style::default().fg(t.text_muted),
         ))
     };
 
@@ -483,7 +476,7 @@ fn draw_server_selector_bar(frame: &mut Frame, app: &mut App, area: Rect) {
     );
     app.hitboxes.server_card = Some(cols[2]);
 
-    render_hover_chip(frame, app, cols[4], "▶", ACCENT_CYAN);
+    render_hover_chip(frame, app, cols[4], "▶", accent);
     app.hitboxes.next_server_btn = Some(cols[4]);
 }
 
@@ -506,37 +499,39 @@ fn draw_quick_chips_row(frame: &mut Frame, app: &mut App, area: Rect) {
         return;
     }
 
+    let accent = app.theme.accent;
     let row_area = horiz_center(area, total_w);
     let mut x = row_area.x;
     for (qa, text, w) in chips {
         let rect = Rect::new(x, row_area.y, w, 3);
-        render_hover_chip(frame, app, rect, &text, ACCENT_CYAN);
+        render_hover_chip(frame, app, rect, &text, accent);
         app.hitboxes.quick_actions.push((qa, rect));
         x += w + 1;
     }
 }
 
 fn render_hover_chip(frame: &mut Frame, app: &App, area: Rect, label: &str, accent: Color) {
+    let t = &app.theme;
     let hovered = app.is_hovered(area);
     let block = if hovered {
         Block::default()
             .borders(Borders::ALL)
             .border_type(BorderType::Rounded)
             .border_style(Style::default().fg(accent).add_modifier(Modifier::BOLD))
-            .style(Style::default().bg(SURFACE_CARD_HOVER))
+            .style(Style::default().bg(t.surface_card_hover))
     } else {
         Block::default()
             .borders(Borders::NONE)
             .padding(Padding::uniform(1))
-            .style(Style::default().bg(SURFACE_CARD))
+            .style(Style::default().bg(t.surface_card))
     };
 
     let text_style = if hovered {
         Style::default()
-            .fg(Color::White)
+            .fg(t.text_bright)
             .add_modifier(Modifier::BOLD)
     } else {
-        Style::default().fg(TEXT_PRIMARY)
+        Style::default().fg(t.text_primary)
     };
 
     frame.render_widget(
@@ -550,13 +545,10 @@ fn render_hover_chip(frame: &mut Frame, app: &App, area: Rect, label: &str, acce
 fn draw_servers(frame: &mut Frame, app: &mut App, area: Rect) {
     let chunks = Layout::default()
         .direction(Direction::Vertical)
-        .constraints([
-            Constraint::Length(3), // Top toolbar chips
-            Constraint::Min(5),    // Server table
-        ])
+        .constraints([Constraint::Length(3), Constraint::Min(5)])
         .split(area);
 
-    // Top action bar
+    let accent = app.theme.accent;
     let actions = [
         (QuickAction::Ping, "✦ Пинг всех", 16u16),
         (QuickAction::AddLink, "+ Добавить ссылку", 22u16),
@@ -565,7 +557,7 @@ fn draw_servers(frame: &mut Frame, app: &mut App, area: Rect) {
     for (qa, label, w) in actions {
         if x + w <= chunks[0].x + chunks[0].width {
             let r = Rect::new(x, chunks[0].y, w, 3);
-            render_hover_chip(frame, app, r, label, ACCENT_CYAN);
+            render_hover_chip(frame, app, r, label, accent);
             app.hitboxes.quick_actions.push((qa, r));
             x += w + 1;
         }
@@ -585,11 +577,11 @@ fn draw_servers(frame: &mut Frame, app: &mut App, area: Rect) {
     let block = Block::default()
         .borders(Borders::ALL)
         .border_type(BorderType::Rounded)
-        .border_style(Style::default().fg(BORDER_SUBTLE))
+        .border_style(Style::default().fg(app.theme.border_subtle))
         .title(Span::styled(
             title,
             Style::default()
-                .fg(ACCENT_CYAN)
+                .fg(app.theme.accent)
                 .add_modifier(Modifier::BOLD),
         ));
     let inner = block.inner(table_area);
@@ -624,12 +616,9 @@ fn draw_servers(frame: &mut Frame, app: &mut App, area: Rect) {
         })
         .collect();
 
-    // Compute visible row rects for mouse hover & click
-    // Header uses 2 rows (1 text + 1 bottom_margin)
     let rows_start_y = inner.y.saturating_add(2);
     let visible_capacity = inner.height.saturating_sub(2) as usize;
 
-    // Adjust scroll offset so selected_server is always visible
     if selected_idx < app.server_scroll_offset {
         app.server_scroll_offset = selected_idx;
     } else if visible_capacity > 0 && selected_idx >= app.server_scroll_offset + visible_capacity {
@@ -650,6 +639,7 @@ fn draw_servers(frame: &mut Frame, app: &mut App, area: Rect) {
         app.hitboxes.server_rows.push((data_idx, r));
     }
 
+    let t = &app.theme;
     let rows: Vec<Row> = profile_snapshots
         .iter()
         .enumerate()
@@ -659,41 +649,40 @@ fn draw_servers(frame: &mut Frame, app: &mut App, area: Rect) {
             let latency_cell = match latency {
                 Some(ms) if *ms >= 0 => {
                     let color = if *ms < 150 {
-                        ACCENT_GREEN
+                        t.green_bright
                     } else if *ms < 350 {
-                        ACCENT_AMBER
+                        t.amber
                     } else {
-                        ACCENT_RED
+                        t.red
                     };
-                    Cell::from(format!("{ms} ms")).style(
-                        Style::default().fg(color).add_modifier(Modifier::BOLD),
-                    )
+                    Cell::from(format!("{ms} ms"))
+                        .style(Style::default().fg(color).add_modifier(Modifier::BOLD))
                 }
-                Some(_) => Cell::from("timeout").style(Style::default().fg(ACCENT_RED)),
-                None => Cell::from("—").style(Style::default().fg(TEXT_MUTED)),
+                Some(_) => Cell::from("timeout").style(Style::default().fg(t.red)),
+                None => Cell::from("—").style(Style::default().fg(t.text_muted)),
             };
 
             let style = if row_idx == selected_idx {
                 Style::default()
-                    .bg(Color::Rgb(38, 56, 88))
-                    .fg(Color::White)
+                    .bg(t.surface_selected)
+                    .fg(t.text_bright)
                     .add_modifier(Modifier::BOLD)
             } else if hovered_row == Some(row_idx) {
                 Style::default()
-                    .bg(SURFACE_CARD_HOVER)
-                    .fg(TEXT_PRIMARY)
+                    .bg(t.surface_card_hover)
+                    .fg(t.text_primary)
             } else if is_active {
-                Style::default().fg(ACCENT_GREEN_BRIGHT)
+                Style::default().fg(t.green_bright)
             } else {
-                Style::default().fg(TEXT_PRIMARY)
+                Style::default().fg(t.text_primary)
             };
 
             Row::new(vec![
-                Cell::from(format!("{:>2}.", row_idx + 1)).style(Style::default().fg(TEXT_MUTED)),
-                Cell::from(marker).style(Style::default().fg(ACCENT_GREEN)),
+                Cell::from(format!("{:>2}.", row_idx + 1)).style(Style::default().fg(t.text_muted)),
+                Cell::from(marker).style(Style::default().fg(t.green_bright)),
                 Cell::from(name.clone()),
-                Cell::from(proto.clone()).style(Style::default().fg(ACCENT_CYAN)),
-                Cell::from(endpoint.clone()).style(Style::default().fg(TEXT_MUTED)),
+                Cell::from(proto.clone()).style(Style::default().fg(t.cyan)),
+                Cell::from(endpoint.clone()).style(Style::default().fg(t.text_muted)),
                 latency_cell,
             ])
             .style(style)
@@ -701,11 +690,7 @@ fn draw_servers(frame: &mut Frame, app: &mut App, area: Rect) {
         .collect();
 
     let header = Row::new(vec![" #", "", "Сервер", "Протокол", "Адрес", "Пинг"])
-        .style(
-            Style::default()
-                .fg(ACCENT_CYAN)
-                .add_modifier(Modifier::BOLD),
-        )
+        .style(Style::default().fg(t.accent).add_modifier(Modifier::BOLD))
         .bottom_margin(1);
 
     let widths = [
@@ -727,6 +712,8 @@ fn draw_subscriptions(frame: &mut Frame, app: &mut App, area: Rect) {
         .constraints([Constraint::Length(3), Constraint::Min(5)])
         .split(area);
 
+    let accent_main = app.theme.accent;
+    let accent_del = app.theme.red;
     let actions = [
         (QuickAction::AddSubscription, "+ Новая подписка", 21u16),
         (QuickAction::UpdateSubscriptions, "↻ Обновить все", 18u16),
@@ -736,9 +723,9 @@ fn draw_subscriptions(frame: &mut Frame, app: &mut App, area: Rect) {
     for (qa, label, w) in actions {
         if x + w <= chunks[0].x + chunks[0].width {
             let accent = if qa == QuickAction::DeleteSubscription {
-                ACCENT_RED
+                accent_del
             } else {
-                ACCENT_CYAN
+                accent_main
             };
             let r = Rect::new(x, chunks[0].y, w, 3);
             render_hover_chip(frame, app, r, label, accent);
@@ -751,41 +738,48 @@ fn draw_subscriptions(frame: &mut Frame, app: &mut App, area: Rect) {
     let block = Block::default()
         .borders(Borders::ALL)
         .border_type(BorderType::Rounded)
-        .border_style(Style::default().fg(BORDER_SUBTLE))
+        .border_style(Style::default().fg(app.theme.border_subtle))
         .title(Span::styled(
             format!(" Подписки ({}) ", app.subscriptions.len()),
             Style::default()
-                .fg(ACCENT_CYAN)
+                .fg(app.theme.accent)
                 .add_modifier(Modifier::BOLD),
         ));
     let inner = block.inner(list_area);
 
     let items: Vec<ListItem> = if app.subscriptions.is_empty() {
         vec![ListItem::new(Span::styled(
-            " Подписок пока нет. Нажмите «＋ Новая подписка» или клавишу 'a'.",
-            Style::default().fg(TEXT_MUTED),
+            " Подписок пока нет. Нажмите «+ Новая подписка» или клавишу 'a'.",
+            Style::default().fg(app.theme.text_muted),
         ))]
     } else {
         let mut out = Vec::with_capacity(app.subscriptions.len());
-        for (i, sub) in app.subscriptions.iter().enumerate() {
+        let selected_sub = app.selected_sub;
+        let surface_selected = app.theme.surface_selected;
+        let surface_hover = app.theme.surface_card_hover;
+        let text_bright = app.theme.text_bright;
+        let text_primary = app.theme.text_primary;
+
+        for i in 0..app.subscriptions.len() {
             let row_rect = Rect::new(inner.x, inner.y + i as u16, inner.width, 1);
             let hovered = i < inner.height as usize && app.is_hovered(row_rect);
             if i < inner.height as usize {
                 app.hitboxes.sub_rows.push((i, row_rect));
             }
+            let sub = &app.subscriptions[i];
             let updated = sub
                 .last_updated
                 .map(|dt| dt.format("%Y-%m-%d %H:%M").to_string())
                 .unwrap_or_else(|| "никогда".to_string());
-            let style = if i == app.selected_sub {
+            let style = if i == selected_sub {
                 Style::default()
-                    .bg(Color::Rgb(38, 56, 88))
-                    .fg(Color::White)
+                    .bg(surface_selected)
+                    .fg(text_bright)
                     .add_modifier(Modifier::BOLD)
             } else if hovered {
-                Style::default().bg(SURFACE_CARD_HOVER).fg(TEXT_PRIMARY)
+                Style::default().bg(surface_hover).fg(text_primary)
             } else {
-                Style::default().fg(TEXT_PRIMARY)
+                Style::default().fg(text_primary)
             };
             out.push(
                 ListItem::new(format!(
@@ -807,6 +801,7 @@ fn draw_logs(frame: &mut Frame, app: &mut App, area: Rect) {
         .constraints([Constraint::Length(3), Constraint::Min(5)])
         .split(area);
 
+    let accent = app.theme.accent;
     let actions = [
         (QuickAction::RefreshLogs, "↻ Обновить логи", 19u16),
         (QuickAction::BottomLogs, "↓ В конец", 13u16),
@@ -815,16 +810,17 @@ fn draw_logs(frame: &mut Frame, app: &mut App, area: Rect) {
     for (qa, label, w) in actions {
         if x + w <= chunks[0].x + chunks[0].width {
             let r = Rect::new(x, chunks[0].y, w, 3);
-            render_hover_chip(frame, app, r, label, ACCENT_CYAN);
+            render_hover_chip(frame, app, r, label, accent);
             app.hitboxes.quick_actions.push((qa, r));
             x += w + 1;
         }
     }
 
+    let t = &app.theme;
     let lines: Vec<Line> = if app.logs.is_empty() {
         vec![Line::from(Span::styled(
             " Логов пока нет. Подключитесь к серверу или нажмите «↻ Обновить логи».",
-            Style::default().fg(TEXT_MUTED),
+            Style::default().fg(t.text_muted),
         ))]
     } else {
         let max_start = app.logs.len().saturating_sub(1);
@@ -833,15 +829,15 @@ fn draw_logs(frame: &mut Frame, app: &mut App, area: Rect) {
             .iter()
             .map(|l| {
                 let col = if l.contains("ERROR") || l.contains("[Error]") {
-                    ACCENT_RED
+                    t.red
                 } else if l.contains("WARN") || l.contains("[Warning]") {
-                    ACCENT_AMBER
+                    t.amber
                 } else if l.starts_with("[xray]") {
-                    Color::Rgb(192, 132, 252)
+                    t.magenta
                 } else if l.starts_with("[omavpnd]") {
-                    ACCENT_GREEN
+                    t.green_bright
                 } else {
-                    TEXT_PRIMARY
+                    t.text_primary
                 };
                 Line::from(Span::styled(l.as_str(), Style::default().fg(col)))
             })
@@ -854,12 +850,10 @@ fn draw_logs(frame: &mut Frame, app: &mut App, area: Rect) {
             Block::default()
                 .borders(Borders::ALL)
                 .border_type(BorderType::Rounded)
-                .border_style(Style::default().fg(BORDER_SUBTLE))
+                .border_style(Style::default().fg(t.border_subtle))
                 .title(Span::styled(
                     " Журнал ядер (sing-box / xray-core) ",
-                    Style::default()
-                        .fg(ACCENT_CYAN)
-                        .add_modifier(Modifier::BOLD),
+                    Style::default().fg(t.accent).add_modifier(Modifier::BOLD),
                 )),
         );
     frame.render_widget(paragraph, chunks[1]);
@@ -869,11 +863,11 @@ fn draw_settings(frame: &mut Frame, app: &mut App, area: Rect) {
     let block = Block::default()
         .borders(Borders::ALL)
         .border_type(BorderType::Rounded)
-        .border_style(Style::default().fg(BORDER_SUBTLE))
+        .border_style(Style::default().fg(app.theme.border_subtle))
         .title(Span::styled(
             " Настройки (клик мышью или Enter для переключения) ",
             Style::default()
-                .fg(ACCENT_CYAN)
+                .fg(app.theme.accent)
                 .add_modifier(Modifier::BOLD),
         ));
     let inner = block.inner(area);
@@ -904,6 +898,11 @@ fn draw_settings(frame: &mut Frame, app: &mut App, area: Rect) {
             true,
         ),
         (
+            "Тема Omarchy",
+            format!("{} (live-синхронизация)", app.theme.name),
+            false,
+        ),
+        (
             "TUN интерфейс",
             format!("{} (MTU {})", app.settings.tun_interface, app.settings.tun_mtu),
             false,
@@ -921,6 +920,15 @@ fn draw_settings(frame: &mut Frame, app: &mut App, area: Rect) {
         ),
     ];
 
+    let selected_setting = app.selected_setting;
+    let surface_selected = app.theme.surface_selected;
+    let surface_hover = app.theme.surface_card_hover;
+    let text_bright = app.theme.text_bright;
+    let text_primary = app.theme.text_primary;
+    let text_muted = app.theme.text_muted;
+    let accent = app.theme.accent;
+    let green_bright = app.theme.green_bright;
+
     let mut items = Vec::with_capacity(interactive_rows.len());
     for (i, (label, val, clickable)) in interactive_rows.iter().enumerate() {
         let row_rect = Rect::new(inner.x, inner.y + i as u16, inner.width, 1);
@@ -929,32 +937,32 @@ fn draw_settings(frame: &mut Frame, app: &mut App, area: Rect) {
             app.hitboxes.setting_rows.push((i, row_rect));
         }
 
-        let style = if *clickable && i == app.selected_setting {
+        let style = if *clickable && i == selected_setting {
             Style::default()
-                .bg(Color::Rgb(38, 56, 88))
-                .fg(Color::White)
+                .bg(surface_selected)
+                .fg(text_bright)
                 .add_modifier(Modifier::BOLD)
         } else if hovered {
-            Style::default().bg(SURFACE_CARD_HOVER).fg(TEXT_PRIMARY)
+            Style::default().bg(surface_hover).fg(text_primary)
         } else if *clickable {
-            Style::default().fg(TEXT_PRIMARY)
+            Style::default().fg(text_primary)
         } else {
-            Style::default().fg(TEXT_MUTED)
+            Style::default().fg(text_muted)
         };
 
         let badge = if *clickable { " ⇄ " } else { "   " };
         items.push(
             ListItem::new(Line::from(vec![
-                Span::styled(badge, Style::default().fg(ACCENT_CYAN)),
+                Span::styled(badge, Style::default().fg(accent)),
                 Span::raw(format!("{label:<20} : ")),
                 Span::styled(
                     val.clone(),
                     if *clickable {
                         Style::default()
-                            .fg(ACCENT_GREEN_BRIGHT)
+                            .fg(green_bright)
                             .add_modifier(Modifier::BOLD)
                     } else {
-                        Style::default().fg(TEXT_MUTED)
+                        Style::default().fg(text_muted)
                     },
                 ),
             ]))
@@ -966,6 +974,7 @@ fn draw_settings(frame: &mut Frame, app: &mut App, area: Rect) {
 }
 
 fn draw_footer(frame: &mut Frame, app: &App, area: Rect) {
+    let t = &app.theme;
     let hints = match app.tab {
         Tab::Home => {
             "Мышь: наведите и нажмите на кнопку | Стрелки: сменить сервер | p: пинг | a: вставить ссылку | 1-5/Tab: вкладки | q: выход"
@@ -981,17 +990,18 @@ fn draw_footer(frame: &mut Frame, app: &App, area: Rect) {
     let text = vec![
         Line::from(Span::styled(
             format!(" {}", app.status_message),
-            Style::default().fg(ACCENT_AMBER),
+            Style::default().fg(t.cyan),
         )),
         Line::from(Span::styled(
             format!(" {hints}"),
-            Style::default().fg(TEXT_MUTED),
+            Style::default().fg(t.text_muted),
         )),
     ];
     frame.render_widget(Paragraph::new(text), area);
 }
 
 fn draw_input_popup(frame: &mut Frame, app: &App) {
+    let t = &app.theme;
     let (title, height) = match &app.input_mode {
         InputMode::Search => (
             " Фильтр серверов (Enter: применить, Esc: отмена) ".to_string(),
@@ -1017,12 +1027,13 @@ fn draw_input_popup(frame: &mut Frame, app: &App) {
     frame.render_widget(Clear, popup);
     let input = Paragraph::new(app.input_buffer.as_str())
         .wrap(Wrap { trim: false })
+        .style(Style::default().fg(t.text_bright))
         .block(
             Block::default()
                 .borders(Borders::ALL)
                 .border_type(BorderType::Rounded)
-                .border_style(Style::default().fg(ACCENT_CYAN).add_modifier(Modifier::BOLD))
-                .style(Style::default().bg(SURFACE_CARD))
+                .border_style(Style::default().fg(t.accent).add_modifier(Modifier::BOLD))
+                .style(Style::default().bg(t.surface_card))
                 .title(title),
         );
     frame.render_widget(input, popup);
@@ -1059,6 +1070,7 @@ mod tests {
     use super::*;
     use crate::client::DaemonClient;
     use crate::tui::app::{PendingAction, UiHitboxes};
+    use crate::tui::theme::Theme;
     use crossterm::event::{KeyModifiers, MouseButton, MouseEvent, MouseEventKind};
     use omavpn_core::models::{AppSettings, DaemonStatus};
     use omavpn_core::parser::parse_uri;
@@ -1096,6 +1108,7 @@ mod tests {
             hitboxes: UiHitboxes::default(),
             pending_action: None,
             busy_label: None,
+            theme: Theme::load(),
             status_message: "Ready".to_string(),
             should_quit: false,
         }
@@ -1107,17 +1120,14 @@ mod tests {
         let mut terminal = Terminal::new(backend).unwrap();
         let mut app = dummy_app();
 
-        // 1. Render without hover -> button has NO border outline at top-left corner
         terminal.draw(|f| draw(f, &mut app)).unwrap();
         let btn = app.hitboxes.connect_button.expect("button hitbox recorded");
         assert!(btn.width >= 40 && btn.height >= 7);
-        // Verify centered horizontally in 100-col frame
         assert!((btn.x as i32 - (100 - btn.width as i32) / 2).abs() <= 1);
 
         let top_left_unhovered = terminal.backend().buffer()[(btn.x, btn.y)].symbol().to_string();
         assert_eq!(top_left_unhovered, " ", "no outline when not hovered");
 
-        // 2. Move mouse onto the center of the button -> outline ('╭') appears!
         let cx = btn.x + btn.width / 2;
         let cy = btn.y + btn.height / 2;
         app.handle_mouse(MouseEvent {
@@ -1137,7 +1147,6 @@ mod tests {
         assert_eq!(top_left_hovered, "╭", "rounded outline appears on hover");
         assert_eq!(bottom_right_hovered, "╯", "rounded outline bottom-right corner");
 
-        // 3. Click left mouse button inside center button -> triggers ToggleConnection!
         app.handle_mouse(MouseEvent {
             kind: MouseEventKind::Down(MouseButton::Left),
             column: cx,

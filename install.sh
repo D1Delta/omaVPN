@@ -58,6 +58,20 @@ if [ -n "$SERVICE_FILE" ]; then
     echo -e "${GREEN}✓ omavpnd service enabled and started.${NC}"
 fi
 
+# Install Omarchy live theme-reload hook for the invoking user (if Omarchy is present)
+TARGET_USER="${SUDO_USER:-}"
+if [ -n "$TARGET_USER" ]; then
+    USER_HOME="$(getent passwd "$TARGET_USER" | cut -d: -f6)"
+    if [ -d "$USER_HOME/.config/omarchy" ]; then
+        HOOK_DIR="$USER_HOME/.config/omarchy/hooks/theme-set.d"
+        mkdir -p "$HOOK_DIR"
+        printf '#!/usr/bin/env bash\npkill -SIGUSR2 -x omavpn 2>/dev/null || true\n' > "$HOOK_DIR/omavpn"
+        chmod 755 "$HOOK_DIR/omavpn"
+        chown -R "$TARGET_USER":"$TARGET_USER" "$USER_HOME/.config/omarchy/hooks"
+        echo -e "${GREEN}✓ Omarchy live theme hook installed ($HOOK_DIR/omavpn).${NC}"
+    fi
+fi
+
 # Check dependencies
 echo -e "\nChecking dependencies..."
 if command -v sing-box >/dev/null 2>&1; then

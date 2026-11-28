@@ -6,6 +6,7 @@ use ratatui::layout::{Position, Rect};
 
 use crate::client::DaemonClient;
 use crate::clipboard;
+use crate::tui::theme::Theme;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Tab {
@@ -71,7 +72,6 @@ pub enum QuickAction {
     AddLink,
     ToggleMode,
     CycleEngine,
-    ToggleRouting,
     AddSubscription,
     UpdateSubscriptions,
     DeleteSubscription,
@@ -140,6 +140,7 @@ pub struct App {
     pub hitboxes: UiHitboxes,
     pub pending_action: Option<PendingAction>,
     pub busy_label: Option<String>,
+    pub theme: Theme,
 
     pub status_message: String,
     pub should_quit: bool,
@@ -192,9 +193,21 @@ impl App {
             hitboxes: UiHitboxes::default(),
             pending_action: None,
             busy_label: None,
+            theme: Theme::load(),
             status_message,
             should_quit: false,
         })
+    }
+
+    pub fn reload_theme_if_changed(&mut self) {
+        if Theme::current_fingerprint() != self.theme.fingerprint {
+            self.theme = Theme::load();
+        }
+    }
+
+    pub fn force_reload_theme(&mut self) {
+        self.theme = Theme::load();
+        self.status_message = format!("Тема Omarchy обновлена: {}", self.theme.name);
     }
 
     pub fn is_hovered(&self, rect: Rect) -> bool {
@@ -442,7 +455,6 @@ impl App {
             }
             QuickAction::ToggleMode => self.toggle_mode().await,
             QuickAction::CycleEngine => self.toggle_engine(),
-            QuickAction::ToggleRouting => self.toggle_routing().await,
             QuickAction::AddSubscription => {
                 self.input_buffer.clear();
                 self.input_mode = InputMode::AddSubName;

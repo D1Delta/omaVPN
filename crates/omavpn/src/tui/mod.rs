@@ -1,4 +1,5 @@
 pub mod app;
+pub mod theme;
 pub mod ui;
 
 use std::io;
@@ -75,7 +76,26 @@ async fn event_loop(
     let mut last_daemon_poll = Instant::now();
     let mut last_ui_tick = Instant::now();
 
+    let sig_reload = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
+    #[cfg(unix)]
+    {
+        let flag = std::sync::Arc::clone(&sig_reload);
+        tokio::spawn(async move {
+            if let Ok(mut sig) =
+                tokio::signal::unix::signal(tokio::signal::unix::SignalKind::user_defined2())
+            {
+                while sig.recv().await.is_some() {
+                    flag.store(true, std::sync::atomic::Ordering::Relaxed);
+                }
+            }
+        });
+    }
+
     loop {
+        if sig_reload.swap(false, std::sync::atomic::Ordering::Relaxed) {
+            app.force_reload_theme();
+        }
+
         terminal.draw(|f| ui::draw(f, app))?;
 
         if let Some(action) = app.pending_action.take() {
@@ -115,6 +135,7 @@ async fn event_loop(
         }
 
         if last_ui_tick.elapsed() >= ui_tick_rate {
+            app.reload_theme_if_changed();
             last_ui_tick = Instant::now();
         }
 

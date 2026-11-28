@@ -1,0 +1,2 @@
+#!/usr/bin/env bash
+pkill -SIGUSR2 -x omavpn 2>/dev/null || true

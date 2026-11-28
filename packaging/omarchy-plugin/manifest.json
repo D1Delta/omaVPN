@@ -1,0 +1,15 @@
+{
+  "schemaVersion": 1,
+  "id": "omavpn",
+  "name": "omaVPN",
+  "version": "0.1.0",
+  "author": "omaVPN",
+  "description": "Dual-engine VPN overlay (sing-box + xray-core) for Omarchy",
+  "kinds": [
+    "overlay"
+  ],
+  "keepLoaded": true,
+  "entryPoints": {
+    "overlay": "OmaVpn.qml"
+  }
+}

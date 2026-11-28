@@ -58,7 +58,7 @@ if [ -n "$SERVICE_FILE" ]; then
     echo -e "${GREEN}✓ omavpnd service enabled and started.${NC}"
 fi
 
-# Install Omarchy live theme-reload hook for the invoking user (if Omarchy is present)
+# Install Omarchy live theme-reload hook & omarchy-shell overlay plugin for the invoking use
 TARGET_USER="${SUDO_USER:-}"
 if [ -n "$TARGET_USER" ]; then
     USER_HOME="$(getent passwd "$TARGET_USER" | cut -d: -f6)"
@@ -69,6 +69,20 @@ if [ -n "$TARGET_USER" ]; then
         chmod 755 "$HOOK_DIR/omavpn"
         chown -R "$TARGET_USER":"$TARGET_USER" "$USER_HOME/.config/omarchy/hooks"
         echo -e "${GREEN}✓ Omarchy live theme hook installed ($HOOK_DIR/omavpn).${NC}"
+
+        PLUGIN_SRC=""
+        if [ -d "$SCRIPT_DIR/packaging/omarchy-plugin" ]; then
+            PLUGIN_SRC="$SCRIPT_DIR/packaging/omarchy-plugin"
+        elif [ -d "$SCRIPT_DIR/omarchy-plugin" ]; then
+            PLUGIN_SRC="$SCRIPT_DIR/omarchy-plugin"
+        fi
+        if [ -n "$PLUGIN_SRC" ]; then
+            PLUGIN_DST="$USER_HOME/.config/omarchy/plugins/omavpn"
+            mkdir -p "$PLUGIN_DST"
+            cp -f "$PLUGIN_SRC/manifest.json" "$PLUGIN_SRC/OmaVpn.qml" "$PLUGIN_DST/"
+            chown -R "$TARGET_USER":"$TARGET_USER" "$USER_HOME/.config/omarchy/plugins"
+            echo -e "${GREEN}✓ omarchy-shell overlay plugin installed ($PLUGIN_DST).${NC}"
+        fi
     fi
 fi
 

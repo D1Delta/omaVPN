@@ -272,17 +272,18 @@ omavpn logs -n 50               # Показать последние 50 стр�
 }
 ```
 
-### Hyprland (`~/.config/hypr/hyprland.conf`)
+### Omarchy Shell Overlay & Hyprland (`Super + Alt + O`)
 
-```ini
-# Переключение VPN по Super + V
-bind = $mainMod, V, exec, omavpn toggle
+В состав входит нативный Quickshell-плагин `omavpn` для **`omarchy-shell`** (`~/.config/omarchy/plugins/omavpn/`), выполненный в едином стиле и размере (`875×600`, слой `WlrLayer.Overlay` поверх всех окон) с системным буфером обмена `omarchy.clipboard`:
 
-# Плавающее окно TUI по Super + Shift + V
-bind = $mainMod SHIFT, V, exec, foot -T omavpn-float -e omavpn
-windowrulev2 = float, title:^(omavpn-float)$
-windowrulev2 = size 900 600, title:^(omavpn-float)$
-windowrulev2 = center, title:^(omavpn-float)$
+```lua
+-- ~/.config/hypr/bindings.lua
+o.bind("SUPER + ALT + O", "omaVPN", "omarchy-shell shell toggle omavpn")
+```
+
+Также можно вызывать напрямую из терминала или скриптов:
+```bash
+omarchy-shell shell toggle omavpn
 ```
 
 ---
